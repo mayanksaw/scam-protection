@@ -225,7 +225,7 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
   </div>
   <div class="controls">
     <div class="try"><span id="tryLbl"></span><span id="ex" style="display:contents"></span></div>
-    <div class="btns"><button class="ghost" id="paste"></button><button class="go" id="go"></button></div>
+    <div class="btns"><label class="ghost" for="shot" tabindex="0" id="shotBtn" data-en="📷 Read a screenshot" data-hi="📷 स्क्रीनशॉट पढ़ें"></label><input type="file" id="shot" accept="image/*" hidden><button class="ghost" id="paste"></button><button class="go" id="go"></button></div>
   </div>
   <p class="status" id="status" role="status"></p>
 </section>
@@ -237,7 +237,7 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
     <section class="panel"><h2 id="hWarn"></h2><ul class="warn" id="warn"></ul></section>
     <section class="panel"><h2 id="hTodo"></h2><ol class="todo" id="todo"></ol></section>
   </div>
-  <div class="actions"><button class="ghost" id="copy"></button><button class="ghost" id="share"></button><button class="ghost" id="again"></button></div>
+  <div class="actions"><button class="ghost" id="copy"></button><button class="ghost" id="share"></button><button class="ghost" id="again"></button><button class="ghost" id="speak" data-en="🔊 Read aloud" data-hi="🔊 पढ़कर सुनाएं"></button><button class="ghost" id="complaint" data-en="📝 Copy complaint draft" data-hi="📝 शिकायत का मसौदा कॉपी करें"></button></div>
   <details class="how"><summary id="how"></summary><ol class="tl" id="tl"></ol></details>
 </section>
 
@@ -387,6 +387,37 @@ function paintLevel(){document.querySelectorAll('[data-en]').forEach(e=>e.textCo
   document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===level))}
 document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=b.dataset.l;try{localStorage.setItem('level',level)}catch(e){}paintLevel();
   if($('#slip').classList.contains('done'))$('#go').click()});
+$('#speak').onclick=()=>{if(!last||!window.speechSynthesis)return;
+  if(speechSynthesis.speaking){speechSynthesis.cancel();return}
+  const hi=lang==='hi',u=new SpeechSynthesisUtterance([hi?last.explanation_hi:last.explanation_en].concat(hi?last.steps_hi:last.steps_en).join(' '));
+  u.lang=hi?'hi-IN':'en-IN';speechSynthesis.speak(u)};
+$('#complaint').onclick=async e=>{if(!last)return;const n=last.entities,b=e.currentTarget;
+  const t=['Subject: Complaint about a suspected online fraud message','',
+  'I received the message below and want to report it.','Date and time received: [fill in]','Received from (number / app): [fill in]',
+  'Money lost: [amount, or "none"]','Transaction ID and bank: [fill in if money was lost]','',
+  'Links: '+(n.urls.join(', ')||'none'),'Phone numbers: '+(n.phones.join(', ')||'none'),'UPI IDs: '+(n.upi_ids.join(', ')||'none'),'',
+  'Message:',last.text,'','Name: [your name]','Contact: [your number]'].join('\n');
+  try{await navigator.clipboard.writeText(t);b.textContent='✓'}catch(x){b.textContent='✗'}
+  setTimeout(paintLevel,1500)};
+// Screenshot reader: the text is read inside the browser, so the picture is never uploaded.
+const OCR_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let reading=false;
+async function readShot(file){
+  if(!file||reading)return;reading=true;
+  const say=(en,hi,bad)=>status(lang==='hi'?hi:en,bad);
+  try{
+    say('Reading the screenshot… the first time can take a minute.','स्क्रीनशॉट पढ़ा जा रहा है… पहली बार एक मिनट लग सकता है।');
+    if(!window.Tesseract)await new Promise((ok,no)=>{const x=document.createElement('script');x.src=OCR_URL;x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
+    const r=await Tesseract.recognize(file,'eng+hin'),text=r.data.text.trim();
+    if(!text){say('No text found. Try a clearer screenshot.','कोई टेक्स्ट नहीं मिला। साफ़ स्क्रीनशॉट आज़माएं।',true);return}
+    reset();$('#t').value=text;count();
+    say('Check that the text is correct, then press Check message.','टेक्स्ट सही है या नहीं देख लें, फिर जांच बटन दबाएं।');
+  }catch(e){say('Could not read the screenshot. Check your internet, or type the message.','स्क्रीनशॉट नहीं पढ़ा जा सका। इंटरनेट जांचें या संदेश टाइप करें।',true)}
+  finally{reading=false;$('#shot').value=''}
+}
+$('#shot').onchange=e=>readShot(e.target.files[0]);
+$('#shotBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#shot').click()}};
+document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();readShot(f)}});
 ['#en','#hi'].forEach(i=>$(i).addEventListener('click',paintLevel));
 try{level=localStorage.getItem('level')||level}catch(e){}
 paintLevel();
