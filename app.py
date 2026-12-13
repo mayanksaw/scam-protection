@@ -489,15 +489,15 @@ document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=
 ['#en','#hi'].forEach(i=>$(i).addEventListener('click',paintLevel));
 try{level=localStorage.getItem('level')||level}catch(e){}
 paintLevel();
-</script><details id="oq"><summary title="Ask Deep OQ" aria-label="Ask Deep OQ"><b class="ico">🤖<small>AI</small></b><b class="ttl">🤖 Ask Deep OQ ✕</b></summary>
+</script><details id="oq"><summary title="Ask Deep OQ" aria-label="Ask Deep OQ"><svg class="ico" viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><path fill="#fff" d="M10 8h28a6 6 0 0 1 6 6v17a6 6 0 0 1-6 6H22l-10 7v-7h-2a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z"/><path fill="#5b4be6" d="M24 12c1.6 6.4 4.1 8.9 10.5 10.5C28.1 24.1 25.6 26.6 24 33c-1.6-6.4-4.1-8.9-10.5-10.5C19.9 20.9 22.4 18.4 24 12z"/></svg><b class="ttl">✨ Ask Deep OQ ✕</b></summary>
 <div id="oqa" aria-live="polite">Ask me about scams. Do not type OTPs or passwords.</div>
 <input id="oqq" maxlength="600" placeholder="Is this call a scam?" aria-label="Question"><button id="oqb" class="ghost">Ask</button></details>
 <style>#oq{position:fixed;right:14px;bottom:14px;z-index:20;max-width:min(330px,90vw);padding:10px 14px;border-radius:16px;background:#1f2a6e;color:#fff;box-shadow:0 12px 30px #0008}
 #oq summary{cursor:pointer;font-weight:700}#oqa{max-height:40vh;overflow:auto;margin:10px 0;white-space:pre-wrap}#oqq{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:0;margin-bottom:8px}
 #oq summary{list-style:none}#oq summary::-webkit-details-marker{display:none}#oq .ico{display:none}
-#oq:not([open]){width:64px;height:64px;padding:0;border-radius:50%;background:#ffe04d;color:#0d1440}
+#oq:not([open]){width:64px;height:64px;padding:0;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:2px solid #ffffff66;box-shadow:0 10px 28px #6d5efc99}
 #oq:not([open]) summary{height:64px;display:flex;align-items:center;justify-content:center}
-#oq:not([open]) .ico{display:block;text-align:center;font-size:24px;line-height:1}#oq .ico small{display:block;font-size:12px}
+#oq:not([open]) .ico{display:block}#oq:not([open]):hover{transform:scale(1.08)}#oq{transition:transform .15s}
 #oq:not([open]) .ttl{display:none}
 </style>
 <script>
