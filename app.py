@@ -222,6 +222,7 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
 .explain{font-size:1.65rem}
 .conf{display:inline-block;padding:4px 14px;border-radius:999px;border:1px solid var(--desk-line);background:#080d2e}
 .meter{border-radius:14px}
+.sos{margin:0 0 14px;padding:12px 18px;border:2px solid #ff4d63;border-radius:14px}.sos summary{cursor:pointer;font-weight:700}.sos li{margin:8px 0}.sos a{color:inherit;font-weight:700}.priv{margin:0 0 14px;font-size:.85rem;color:var(--mut)}
 </style></head><body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -236,6 +237,8 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
 
 <section class="hero"><h1 id="hero"></h1><p class="sub" id="sub"></p></section>
 
+<details class="sos"><summary data-en="🆘 I already paid or shared my OTP" data-hi="🆘 मैंने पैसे भेज दिए या OTP बता दिया"></summary><ol><li data-en="Call 1930 now. Acting fast gives the best chance of stopping the money." data-hi="अभी 1930 पर कॉल करें। जल्दी करने पर पैसा रुकने की संभावना सबसे ज़्यादा होती है।"></li><li data-en="Call your bank using the number on your card or in its app. Ask them to block the card, UPI or account." data-hi="कार्ड या बैंक ऐप पर दिए नंबर से बैंक को कॉल करें। कार्ड, UPI या खाता ब्लॉक करवाएं।"></li><li data-en="Change your banking and UPI PIN and passwords. Remove any app the caller asked you to install." data-hi="बैंक और UPI का PIN और पासवर्ड बदलें। कॉल करने वाले ने जो ऐप डलवाया हो, उसे हटाएं।"></li><li data-en="Keep screenshots, numbers and transaction IDs. Do not delete the chat." data-hi="स्क्रीनशॉट, नंबर और ट्रांज़ैक्शन ID संभालकर रखें। चैट न मिटाएं।"></li><li data-en="File a complaint at cybercrime.gov.in." data-hi="cybercrime.gov.in पर शिकायत दर्ज करें।"></li><li data-en="Ignore anyone who offers to recover your money for a fee. That is another scam." data-hi="जो फ़ीस लेकर पैसा वापस दिलाने की बात करे, उस पर भरोसा न करें। यह भी ठगी है।"></li></ol><a href="tel:1930">1930</a> · <a href="https://cybercrime.gov.in" target="_blank" rel="noopener">cybercrime.gov.in</a></details>
+<p class="priv" data-en="Privacy: your message may be sent to an AI service for checking. Links, phone numbers and UPI IDs from risky messages are saved. Remove OTPs, passwords and personal details first." data-hi="गोपनीयता: जांच के लिए आपका संदेश AI सेवा को भेजा जा सकता है। खतरनाक संदेशों के लिंक, फ़ोन नंबर और UPI ID सहेजे जाते हैं। पहले OTP, पासवर्ड और निजी जानकारी हटा दें।"></p>
 <div class="sens" role="group" aria-labelledby="sl">
   <span id="sl" data-en="How strict should the check be?" data-hi="जांच कितनी सख्त हो?"></span>
   <div class="seg"><button data-l="normal" data-en="Normal" data-hi="सामान्य"></button><button data-l="high" data-en="High" data-hi="अधिक"></button><button data-l="max" data-en="Maximum" data-hi="सबसे सख्त"></button></div>
@@ -449,6 +452,17 @@ document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=
 try{level=localStorage.getItem('level')||level}catch(e){}
 paintLevel();
 </script></body></html>"""
+
+
+# Optional visitor counter: set GOATCOUNTER to your GoatCounter code.
+@app.after_request
+def visitor_counter(resp):
+    code = os.environ.get("GOATCOUNTER", "").strip()
+    if code.replace("-", "").isalnum() and request.path == "/" and resp.mimetype == "text/html":
+        tag = ('<script data-goatcounter="https://%s.goatcounter.com/count" async '
+               'src="https://gc.zgo.at/count.js"></script></body>' % code)
+        resp.set_data(resp.get_data(as_text=True).replace("</body>", tag, 1))
+    return resp
 
 
 @app.get("/")
