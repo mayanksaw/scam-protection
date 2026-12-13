@@ -1,5 +1,6 @@
 """ScamShield web app. Run: gunicorn app:app --workers 2 --threads 4 --timeout 120"""
 import os
+import requests
 import re
 import time
 import threading
@@ -70,6 +71,37 @@ def analyze():
     except Exception as e:
         print("scamshield: analyze failed:", repr(e))
         return jsonify({"error": "Something went wrong. Please try again."}), 500
+
+
+HELPER_PROMPT = ("You are Deep OQ, a small helper inside ScamShield, an Indian scam-checking site. Answer only questions about "
+    "scams, online safety and using this site. Reply in the user's language, in at most 80 simple words. Never ask for OTPs, PINs "
+    "or passwords. Never promise that something is safe. If money was lost, say to call 1930 and the bank now.")
+_helper_hits = {}
+
+
+@app.post("/api/helper")
+def helper():
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?")
+    q = str((request.get_json(silent=True) or {}).get("q") or "").strip()[:600]
+    if not q:
+        return jsonify({"a": "Type a question first."}), 400
+    with _lock:
+        recent = [t for t in _helper_hits.get(ip, []) if time.time() - t < 60]
+        _helper_hits[ip] = recent + [time.time()]
+    if len(recent) >= 6:
+        return jsonify({"a": "Please wait a minute and ask again."}), 429
+    try:
+        r = requests.post(agent.LLM_BASE_URL + "/chat/completions",
+            headers={"Authorization": "Bearer " + agent.LLM_API_KEY},
+            json={"model": agent.LLM_MODEL, "max_tokens": 1000, "messages": [
+                {"role": "system", "content": HELPER_PROMPT}, {"role": "user", "content": q}]}, timeout=40)
+        r.raise_for_status()
+        a = (r.json()["choices"][0]["message"].get("content") or "").strip()
+        if a:
+            return jsonify({"a": a})
+    except Exception as e:
+        print("scamshield: helper failed:", type(e).__name__)
+    return jsonify({"a": "The helper is not available now. If you lost money, call 1930 and your bank."}), 503
 
 
 @app.get("/api/radar")
@@ -451,7 +483,19 @@ document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=
 ['#en','#hi'].forEach(i=>$(i).addEventListener('click',paintLevel));
 try{level=localStorage.getItem('level')||level}catch(e){}
 paintLevel();
-</script></body></html>"""
+</script><details id="oq"><summary>🤖 Ask Deep OQ</summary>
+<div id="oqa" aria-live="polite">Ask me about scams. Do not type OTPs or passwords.</div>
+<input id="oqq" maxlength="600" placeholder="Is this call a scam?" aria-label="Question"><button id="oqb" class="ghost">Ask</button></details>
+<style>#oq{position:fixed;right:14px;bottom:14px;z-index:20;max-width:min(330px,90vw);padding:10px 14px;border-radius:16px;background:#1f2a6e;color:#fff;box-shadow:0 12px 30px #0008}
+#oq summary{cursor:pointer;font-weight:700}#oqa{max-height:40vh;overflow:auto;margin:10px 0;white-space:pre-wrap}#oqq{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:0;margin-bottom:8px}</style>
+<script>
+(()=>{const q=document.getElementById('oqq'),a=document.getElementById('oqa'),b=document.getElementById('oqb');
+async function ask(){if(!q.value.trim()||b.disabled)return;b.disabled=true;a.textContent='…';
+  try{const r=await fetch('/api/helper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q.value})});a.textContent=(await r.json()).a}
+  catch(e){a.textContent='Could not reach the helper.'}b.disabled=false}
+b.onclick=ask;q.onkeydown=e=>{if(e.key==='Enter')ask()}})();
+</script>
+</body></html>"""
 
 
 # Optional visitor counter: set GOATCOUNTER to your GoatCounter code.
