@@ -1,11 +1,38 @@
 """ScamShield web app. Run: gunicorn app:app --workers 2 --threads 4 --timeout 120"""
 import os
+import re
 import time
 import threading
 from flask import Flask, jsonify, request
 
 import tools
 import agent
+
+# ---- Updates kept inside app.py ----
+# 1. The old default AI model was shut down by Groq.
+if agent.LLM_MODEL == "llama-3.3-70b-versatile":
+    agent.LLM_MODEL = "openai/gpt-oss-120b"
+
+# 2. Hindi and Hinglish versions of the single-trick detectors.
+# the same tricks in Hindi and Hinglish
+def _no_hindi_negation(text, m):
+    near = text[max(0, m.start() - 20):m.end() + 25].lower()
+    return not re.search(r"\b(mat|na|nahi|nahin|never|not)\b|(?<![\u0900-\u097F])(मत|न|ना|नहीं)(?![\u0900-\u097F])", near)
+
+
+LOCAL = {
+    "code_by_mistake": r"(galti se).{0,40}(code|otp)|(code|otp).{0,30}galti se|गलती से.{0,40}(कोड|ओटीपी|OTP)",
+    "forward_sms": r"(sms|message|msg).{0,25}\d{10}.{0,10}(par|pe|ko) (forward|bhej)|(SMS|मैसेज|संदेश).{0,30}\d{10}.{0,15}(भेजें|भेजो|फ़ॉरवर्ड)",
+    "card_secrets": r"(cvv|card number|atm pin).{0,25}(batao|bataye|batayein|bataiye|bhejo|bhejen|share kar)|(CVV|कार्ड नंबर|ATM पिन|एटीएम पिन).{0,25}(बताएं|बताइए|बताओ|भेजें|भेजो)",
+    "id_photo": r"(aadhaa?r|pan).{0,20}(photo|copy).{0,20}(bhejo|bhejen|bhejiye|send kar)|(आधार|पैन).{0,20}(फोटो|फ़ोटो|कॉपी).{0,20}(भेजें|भेजो|भेजिए)",
+    "test_payment": r"(verify|verification|activate|chalu).{0,30}(rs\.?|₹) ?(1|2|5|10)\b.{0,20}(bhejo|bhejen|pay kar)|(चालू|वेरिफाई|सत्यापन).{0,30}(₹|रु\.?) ?(1|2|5|10)(?!\d).{0,20}(भेजें|भेजो|भुगतान)",
+    "press_key": r"(1|9) (dabaye|dabayein|dabao|dabaiye)|(1|9) (दबाएं|दबाएँ|दबाओ|दबाइए)",
+    "not_you": r"(aapne nahi|apne nahi).{0,30}(click|link)|आपने नहीं.{0,40}(क्लिक|लिंक)",
+}
+for _k, _w, _c, _rx, _g, _en, _hi in getattr(tools, "EXTRA", []):
+    if _k in LOCAL:
+        _guard = _no_hindi_negation if _k in ("forward_sms", "card_secrets", "id_photo", "test_payment") else None
+        tools._COMPILED.append((_k, _w, re.compile(LOCAL[_k], re.I), _guard, _en))
 
 app = Flask(__name__)
 tools.init_db()
