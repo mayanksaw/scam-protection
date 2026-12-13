@@ -557,8 +557,12 @@ btn.forEach(b=>b.onclick=()=>{if(done)return;done=true;const ok=+b.dataset.a===Q
 n.onclick=()=>{i=(i+1)%Q.length;if(!i)score=0;show()};
 show()})();
 </script>
-<button id="inst" hidden>📲 Install app</button>
-<style>#inst{position:fixed;left:14px;bottom:14px;z-index:20;border:0;border-radius:999px;padding:12px 18px;font-weight:700;background:#ffe04d;color:#0d1440;box-shadow:0 10px 24px #0007}#inst[hidden]{display:none}</style>
+<button id="inst" hidden><img src="/icon-192.png" alt="" width="38" height="38"><span><b>Install app</b><small>ScamShield on your device</small></span><i aria-hidden="true">↓</i></button>
+<style>#inst{position:fixed;left:14px;bottom:14px;z-index:20;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:#fff;padding:9px 12px 9px 9px;border-radius:18px;border:1.5px solid transparent;background:linear-gradient(#17215c,#17215c) padding-box,linear-gradient(135deg,#a78bfa,#3b82f6,#22d3ee) border-box;box-shadow:0 12px 32px #6d5efc80;transition:transform .2s,box-shadow .2s}
+#inst[hidden]{display:none}#inst:hover{transform:translateY(-3px);box-shadow:0 18px 40px #6d5efcb3}#inst:active{transform:scale(.97)}#inst:focus-visible{outline:3px solid #ffe04d;outline-offset:3px}
+#inst img{border-radius:10px}#inst b{display:block;font-size:1rem}#inst small{display:block;font-size:.74rem;opacity:.75}
+#inst i{font-style:normal;font-weight:800;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#3b82f6)}
+@media(max-width:480px){#inst small{display:none}}</style>
 <script>
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 (()=>{let p;const b=document.getElementById('inst');
