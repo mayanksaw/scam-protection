@@ -100,8 +100,14 @@ def helper():
         if a:
             return jsonify({"a": a})
     except Exception as e:
-        print("scamshield: helper failed:", type(e).__name__)
-    return jsonify({"a": "The helper is not available now. If you lost money, call 1930 and your bank."}), 503
+        res = getattr(e, "response", None)
+        code = res.status_code if res is not None else type(e).__name__
+        print("scamshield: helper failed:", code, res.text[:300] if res is not None else "")
+    else:
+        code = "empty reply"
+    if not agent.LLM_API_KEY:
+        code = "no API key"
+    return jsonify({"a": "The helper is not available now (%s). If you lost money, call 1930 and your bank." % code}), 503
 
 
 @app.get("/api/radar")
