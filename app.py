@@ -277,6 +277,9 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
 
 <details class="sos"><summary data-en="🆘 I already paid or shared my OTP" data-hi="🆘 मैंने पैसे भेज दिए या OTP बता दिया"></summary><ol><li data-en="Call 1930 now. Acting fast gives the best chance of stopping the money." data-hi="अभी 1930 पर कॉल करें। जल्दी करने पर पैसा रुकने की संभावना सबसे ज़्यादा होती है।"></li><li data-en="Call your bank using the number on your card or in its app. Ask them to block the card, UPI or account." data-hi="कार्ड या बैंक ऐप पर दिए नंबर से बैंक को कॉल करें। कार्ड, UPI या खाता ब्लॉक करवाएं।"></li><li data-en="Change your banking and UPI PIN and passwords. Remove any app the caller asked you to install." data-hi="बैंक और UPI का PIN और पासवर्ड बदलें। कॉल करने वाले ने जो ऐप डलवाया हो, उसे हटाएं।"></li><li data-en="Keep screenshots, numbers and transaction IDs. Do not delete the chat." data-hi="स्क्रीनशॉट, नंबर और ट्रांज़ैक्शन ID संभालकर रखें। चैट न मिटाएं।"></li><li data-en="File a complaint at cybercrime.gov.in." data-hi="cybercrime.gov.in पर शिकायत दर्ज करें।"></li><li data-en="Ignore anyone who offers to recover your money for a fee. That is another scam." data-hi="जो फ़ीस लेकर पैसा वापस दिलाने की बात करे, उस पर भरोसा न करें। यह भी ठगी है।"></li></ol><a href="tel:1930">1930</a> · <a href="https://cybercrime.gov.in" target="_blank" rel="noopener">cybercrime.gov.in</a></details>
 <p class="priv" data-en="Privacy: your message may be sent to an AI service for checking. Links, phone numbers and UPI IDs from risky messages are saved. Remove OTPs, passwords and personal details first." data-hi="गोपनीयता: जांच के लिए आपका संदेश AI सेवा को भेजा जा सकता है। खतरनाक संदेशों के लिंक, फ़ोन नंबर और UPI ID सहेजे जाते हैं। पहले OTP, पासवर्ड और निजी जानकारी हटा दें।"></p>
+<details class="quiz"><summary>🎯 Spot the scam: test yourself</summary><p id="qm"></p>
+<button class="ghost" data-a="1">Scam</button> <button class="ghost" data-a="0">Genuine</button>
+<p id="qr" aria-live="polite"></p><button class="ghost" id="qn" hidden>Next</button></details>
 <div class="sens" role="group" aria-labelledby="sl">
   <span id="sl" data-en="How strict should the check be?" data-hi="जांच कितनी सख्त हो?"></span>
   <div class="seg"><button data-l="normal" data-en="Normal" data-hi="सामान्य"></button><button data-l="high" data-en="High" data-hi="अधिक"></button><button data-l="max" data-en="Maximum" data-hi="सबसे सख्त"></button></div>
@@ -506,6 +509,24 @@ async function ask(){if(!q.value.trim()||b.disabled)return;b.disabled=true;a.tex
   try{const r=await fetch('/api/helper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q.value})});a.textContent=(await r.json()).a}
   catch(e){a.textContent='Could not reach the helper.'}b.disabled=false}
 b.onclick=ask;q.onkeydown=e=>{if(e.key==='Enter')ask()}})();
+</script>
+<style>.quiz{margin:0 0 14px;padding:12px 18px;border:1px solid #6d5efc;border-radius:14px}.quiz summary{cursor:pointer;font-weight:700}#qm{font-size:1.1rem}</style>
+<script>
+(()=>{const Q=[
+['Your electricity will be cut tonight. Call 98XXXXXX10 now.',1,'Threats, a deadline and a personal mobile number. Check your bill in the official app.'],
+['482913 is your OTP for login. Do not share it with anyone.',0,'It only gives a code and warns you not to share it. If you did not request it, do not share it and check your account.'],
+['Scan this QR code and enter your UPI PIN to receive Rs 2,000.',1,'You never need a UPI PIN to receive money.'],
+['I am a police officer. You are under digital arrest. Stay on video call and pay.',1,'There is no digital arrest. Hang up and call 1930.'],
+['Your order has been delivered. Thank you for shopping with us.',0,'It asks for no money, link or secret.'],
+['Earn Rs 5,000 daily by liking videos. Pay Rs 500 to register.',1,'A job that asks you to pay first is a common trap.']];
+let i=0,score=0,done=false;
+const m=document.getElementById('qm'),r=document.getElementById('qr'),n=document.getElementById('qn'),btn=document.querySelectorAll('[data-a]');
+const show=()=>{done=false;m.textContent=(i+1)+'/'+Q.length+': “'+Q[i][0]+'”';r.textContent='';n.hidden=true};
+btn.forEach(b=>b.onclick=()=>{if(done)return;done=true;const ok=+b.dataset.a===Q[i][1];if(ok)score++;
+  r.textContent=(ok?'✅ Right. ':'❌ Not quite. ')+Q[i][2]+(i===Q.length-1?' Your score: '+score+'/'+Q.length:'');
+  n.textContent=i===Q.length-1?'Play again':'Next';n.hidden=false});
+n.onclick=()=>{i=(i+1)%Q.length;if(!i)score=0;show()};
+show()})();
 </script>
 </body></html>"""
 
