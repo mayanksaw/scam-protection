@@ -1,10 +1,11 @@
 """ScamShield web app. Run: gunicorn app:app --workers 2 --threads 4 --timeout 120"""
 import os
+import base64
 import requests
 import re
 import time
 import threading
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, Response
 
 import tools
 import agent
@@ -110,6 +111,32 @@ def helper():
     return jsonify({"a": "The helper is not available now (%s). If you lost money, call 1930 and your bank." % code}), 503
 
 
+# ---- Installable app: logo, manifest and service worker ----
+ICONS = {192: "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",
+         512: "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"}
+
+
+@app.get("/icon-<int:n>.png")
+def app_icon(n):
+    return Response(base64.b64decode(ICONS.get(n, ICONS[192])), mimetype="image/png")
+
+
+@app.get("/manifest.json")
+def manifest():
+    return jsonify({"name": "ScamShield", "short_name": "ScamShield", "start_url": "/", "display": "standalone",
+                    "background_color": "#0d1440", "theme_color": "#0d1440",
+                    "icons": [{"src": "/icon-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png",
+                               "purpose": "any maskable"} for n in ICONS]})
+
+
+@app.get("/sw.js")
+def service_worker():
+    js = ("self.addEventListener('fetch',e=>{if(e.request.mode!=='navigate')return;e.respondWith(fetch(e.request).catch(()=>"
+          "new Response('<meta charset=utf-8><h2>You are offline</h2><p>Connect to the internet to check a message. "
+          "If you lost money, call 1930.</p>',{headers:{'Content-Type':'text/html'}})))})")
+    return Response(js, mimetype="application/javascript")
+
+
 @app.get("/api/radar")
 def radar():
     r = tools.radar()
@@ -122,6 +149,8 @@ HTML = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ScamShield: check a suspicious message</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#0d1440">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Yatra+One&display=swap" rel="stylesheet">
 <style>
@@ -269,7 +298,7 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
 
 <div class="wrap">
 <header>
-  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 34 8v10c0 9.5-5.6 15.6-14 19C11.6 33.600 6 27.500 6 18V8z" fill="#f2f4fb"/><path d="m13 20 5 5 9-11" fill="none" stroke="#1a2260" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></svg>ScamShield</div>
+  <div class="brand"><img src="/icon-192.png" alt="" width="40" height="40" style="border-radius:10px">ScamShield</div>
   <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="hi" aria-pressed="false">हिंदी</button></div>
 </header>
 
@@ -527,6 +556,15 @@ btn.forEach(b=>b.onclick=()=>{if(done)return;done=true;const ok=+b.dataset.a===Q
   n.textContent=i===Q.length-1?'Play again':'Next';n.hidden=false});
 n.onclick=()=>{i=(i+1)%Q.length;if(!i)score=0;show()};
 show()})();
+</script>
+<button id="inst" hidden>📲 Install app</button>
+<style>#inst{position:fixed;left:14px;bottom:14px;z-index:20;border:0;border-radius:999px;padding:12px 18px;font-weight:700;background:#ffe04d;color:#0d1440;box-shadow:0 10px 24px #0007}#inst[hidden]{display:none}</style>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+(()=>{let p;const b=document.getElementById('inst');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;b.hidden=false});
+b.onclick=async()=>{if(!p)return;p.prompt();await p.userChoice;p=null;b.hidden=true};
+addEventListener('appinstalled',()=>b.hidden=true)})();
 </script>
 </body></html>"""
 
