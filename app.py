@@ -1,5 +1,6 @@
 """ScamShield web app. Run: gunicorn app:app --workers 2 --threads 4 --timeout 120"""
 import os
+import hmac
 import base64
 import requests
 import re
@@ -68,7 +69,7 @@ def analyze():
     if limited(ip):
         return jsonify({"error": "Too many checks. Please wait a minute."}), 429
     try:
-        return jsonify(agent.analyze(text, data.get("level")))
+        return jsonify(agent.analyze(text, data.get("level"), **({"record": False} if data.get("private") else {})))
     except Exception as e:
         print("scamshield: analyze failed:", repr(e))
         return jsonify({"error": "Something went wrong. Please try again."}), 500
@@ -135,6 +136,49 @@ def service_worker():
           "new Response('<meta charset=utf-8><h2>You are offline</h2><p>Connect to the internet to check a message. "
           "If you lost money, call 1930.</p>',{headers:{'Content-Type':'text/html'}})))})")
     return Response(js, mimetype="application/javascript")
+
+
+# ---- Jira: turn a checked message into a ticket (team members only) ----
+def jira_config():
+    c = {k: os.environ.get("JIRA_" + k, "").strip() for k in ("SITE", "EMAIL", "API_TOKEN", "PROJECT", "PASSCODE")}
+    c["SITE"] = c["SITE"].replace("https://", "").strip("/")
+    ok = all(c.values()) and c["SITE"].endswith(".atlassian.net") and "/" not in c["SITE"] and len(c["PASSCODE"]) >= 8
+    return c if ok else None
+
+
+_jira_tries = []
+
+
+@app.route("/api/jira", methods=["GET", "POST"])
+def jira_ticket():
+    c = jira_config()
+    if request.method == "GET":
+        return jsonify({"on": bool(c)})
+    if not c:
+        return jsonify({"error": "Jira is not set up."}), 404
+    with _lock:      # one shared limit, so the passcode cannot be guessed quickly
+        _jira_tries[:] = [t for t in _jira_tries if time.time() - t < 60]
+        if len(_jira_tries) >= 5:
+            return jsonify({"error": "Too many tries. Wait a minute."}), 429
+        _jira_tries.append(time.time())
+    d = request.get_json(silent=True) or {}
+    if not hmac.compare_digest(str(d.get("passcode", "")).encode(), c["PASSCODE"].encode()):
+        return jsonify({"error": "Wrong team passcode."}), 403
+    verdict = str(d.get("verdict", "unknown")).replace("_", " ")[:40]
+    lines = ["ScamShield result: " + verdict] + ["Warning: " + str(x)[:300] for x in list(d.get("signs") or [])[:30]]
+    lines += ["Reported message:", str(d.get("text", ""))[:5000] or "(empty)"]
+    doc = {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": x}]} for x in lines]}
+    try:
+        r = requests.post("https://%s/rest/api/3/issue" % c["SITE"], auth=(c["EMAIL"], c["API_TOKEN"]), timeout=20,
+                          json={"fields": {"project": {"key": c["PROJECT"]}, "issuetype": {"name": "Task"},
+                                           "summary": "Suspicious message: " + verdict, "description": doc}})
+        if r.status_code != 201:
+            print("scamshield: jira failed:", r.status_code, r.text[:300])
+            return jsonify({"error": "Jira refused the ticket (%s)." % r.status_code}), 502
+        key = r.json()["key"]
+    except (requests.RequestException, ValueError, KeyError):
+        return jsonify({"error": "Could not reach Jira."}), 502
+    return jsonify({"key": key})
 
 
 @app.get("/api/radar")
@@ -337,7 +381,7 @@ body{background:radial-gradient(900px 500px at 85% -80px,#3347c955,transparent),
     <section class="panel"><h2 id="hWarn"></h2><ul class="warn" id="warn"></ul></section>
     <section class="panel"><h2 id="hTodo"></h2><ol class="todo" id="todo"></ol></section>
   </div>
-  <div class="actions"><button class="ghost" id="copy"></button><button class="ghost" id="share"></button><button class="ghost" id="again"></button><button class="ghost" id="speak" data-en="🔊 Read aloud" data-hi="🔊 पढ़कर सुनाएं"></button><button class="ghost" id="complaint" data-en="📝 Copy complaint draft" data-hi="📝 शिकायत का मसौदा कॉपी करें"></button></div>
+  <div class="actions"><button class="ghost" id="copy"></button><button class="ghost" id="share"></button><button class="ghost" id="again"></button><button class="ghost" id="jira" hidden>🎫 Create Jira ticket</button><button class="ghost" id="speak" data-en="🔊 Read aloud" data-hi="🔊 पढ़कर सुनाएं"></button><button class="ghost" id="complaint" data-en="📝 Copy complaint draft" data-hi="📝 शिकायत का मसौदा कॉपी करें"></button></div>
   <details class="how"><summary id="how"></summary><ol class="tl" id="tl"></ol></details>
 </section>
 
@@ -428,7 +472,7 @@ function show(r,animate){
   if(animate){void st.offsetWidth;st.classList.add('slam')}
   const risky=r.verdict!=='no_red_flags';
   $('#explain').textContent=lang==='hi'?r.explanation_hi:r.explanation_en;
-  $('#conf').textContent=l.conf+': '+r.confidence+'%';
+  $('#conf').textContent=r.verdict==='no_red_flags'?(lang==='hi'?'🔍 पुष्टि नहीं हुई: आधिकारिक स्रोत से जांचें':'🔍 Not verified: check with the official source'):l.conf+': '+r.confidence+'%';
   $('#urgent').hidden=!(r.verdict==='scam'||r.verdict==='likely_scam');$('#urgentTxt').textContent=l.urgent;$('#call').textContent=l.call;
   $('#hWarn').textContent=l.warn;$('#hTodo').textContent=l.todo;
   const w=$('#warn');w.replaceChildren();
@@ -567,6 +611,15 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;b.hidden=false});
 b.onclick=async()=>{if(!p)return;p.prompt();await p.userChoice;p=null;b.hidden=true};
 addEventListener('appinstalled',()=>b.hidden=true)})();
+</script>
+<script>
+(()=>{const b=document.getElementById('jira');if(!b)return;
+fetch('/api/jira').then(r=>r.json()).then(j=>b.hidden=!j.on).catch(()=>{});
+b.onclick=async()=>{if(!last)return;const code=window.prompt('Team passcode');if(!code)return;
+  b.disabled=true;b.textContent='Creating…';
+  try{const r=await fetch('/api/jira',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:code,text:last.text,verdict:last.verdict,signs:last.red_flags})});
+    const j=await r.json();b.textContent=j.key?'✓ Created '+j.key:j.error}catch(e){b.textContent='Could not create the ticket'}
+  setTimeout(()=>{b.textContent='🎫 Create Jira ticket';b.disabled=false},4000)}})();
 </script>
 </body></html>"""
 
